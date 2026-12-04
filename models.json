@@ -1,0 +1,75 @@
+{
+  "models": {
+    "realesrgan-x4": {
+      "file": "RealESRGAN_x4plus.pth",
+      "arch": "ESRGAN",
+      "scale": 4,
+      "title": "Real-ESRGAN x4plus",
+      "best_for": "通用照片、商品图，速度与稳定性最好",
+      "default": true
+    },
+    "realesrgan-x2": {
+      "file": "RealESRGAN_x2plus.pth",
+      "arch": "ESRGAN",
+      "scale": 2,
+      "title": "Real-ESRGAN x2plus",
+      "best_for": "只需 2 倍、想少一点 AI 痕迹时用"
+    },
+    "ultrasharp-x4": {
+      "file": "4x-UltraSharp.safetensors",
+      "arch": "ESRGAN",
+      "scale": 4,
+      "title": "4x-UltraSharp",
+      "best_for": "人像、皮肤、发丝，锐度高，Civitai 热门"
+    },
+    "remacri-x4": {
+      "file": "4x_foolhardy_Remacri.pth",
+      "arch": "ESRGAN",
+      "scale": 4,
+      "title": "4x_foolhardy_Remacri",
+      "best_for": "自然照片，纹理均衡，不易过锐"
+    },
+    "siax-x4": {
+      "file": "4x_NMKD-Siax_200k.pth",
+      "arch": "ESRGAN",
+      "scale": 4,
+      "title": "4x_NMKD-Siax_200k",
+      "best_for": "老照片、低质量 JPEG，偏平滑去噪"
+    },
+    "nomos8k-dat-x4": {
+      "file": "4xNomos8kDAT.pth",
+      "arch": "DAT",
+      "scale": 4,
+      "title": "4xNomos8kDAT",
+      "best_for": "追求细节还原，Transformer 架构，比 ESRGAN 慢"
+    },
+    "swinir-l-x4": {
+      "file": "SwinIR-L-x4-GAN.pth",
+      "arch": "SwinIR",
+      "scale": 4,
+      "title": "SwinIR-L x4 GAN (realSR)",
+      "best_for": "真实退化照片，细节干净，速度最慢"
+    },
+    "skin-detail-1x": {
+      "file": "1x-ITF-SkinDiffDetail-Lite.pth",
+      "arch": "ESRGAN",
+      "scale": 1,
+      "title": "1x-ITF-SkinDiffDetail-Lite",
+      "best_for": "1x 预处理：给磨皮过度的脸补回皮肤/毛孔纹理"
+    },
+    "denoise-1x": {
+      "file": "1xDeNoise_realplksr_otf.pth",
+      "arch": "PLKSR",
+      "scale": 1,
+      "title": "1xDeNoise_realplksr_otf",
+      "best_for": "1x 预处理：JPEG 噪点、轻度模糊"
+    },
+    "ultramix-restore": {
+      "file": "4x-UltraMix_Restore.pth",
+      "arch": "ESRGAN",
+      "scale": 4,
+      "title": "4x-UltraMix_Restore",
+      "best_for": "综合修复+放大，比 UltraSharp 温和"
+    }
+  }
+}

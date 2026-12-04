@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图片高清修复 · 本地</title>
+<style>
+  :root {
+    --bg: #0d0f14; --panel: #151922; --line: #252c3a; --text: #e8ecf4;
+    --muted: #8b95a8; --accent: #6ea8fe; --accent2: #7ee0b8; --danger: #ff7a7a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.55 -apple-system, "PingFang SC", "Helvetica Neue", sans-serif; }
+  header { padding: 20px 26px; border-bottom: 1px solid var(--line);
+           display: flex; align-items: baseline; gap: 12px; }
+  h1 { font-size: 17px; margin: 0; letter-spacing: .3px; }
+  header span { color: var(--muted); font-size: 12px; }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 18px; padding: 18px; max-width: 1500px; margin: 0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .drop { border: 1.5px dashed #33405a; border-radius: 12px; padding: 26px 14px; text-align: center;
+          color: var(--muted); cursor: pointer; transition: .15s; }
+  .drop:hover, .drop.over { border-color: var(--accent); color: var(--text); background: #131c2b; }
+  .thumb { width: 100%; max-height: 220px; object-fit: contain; margin-top: 12px; border-radius: 8px; display: none; }
+  label.field { display: block; margin-top: 14px; color: var(--muted); font-size: 12px; }
+  select, input[type=number] { width: 100%; margin-top: 5px; padding: 9px 10px; border-radius: 9px;
+    border: 1px solid var(--line); background: #0f131b; color: var(--text); font-size: 13px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; min-height: 17px; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: var(--text); font-size: 13px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  button { width: 100%; margin-top: 16px; padding: 11px; border: 0; border-radius: 10px; cursor: pointer;
+           background: var(--accent); color: #08111f; font-weight: 700; font-size: 14px; }
+  button:disabled { opacity: .45; cursor: default; }
+  .status { margin-top: 10px; font-size: 12.5px; color: var(--muted); white-space: pre-wrap; }
+  .status.err { color: var(--danger); }
+  .result { min-height: 420px; display: flex; flex-direction: column; }
+  .empty { margin: auto; color: #4d5769; text-align: center; }
+  .stats { display: flex; gap: 18px; flex-wrap: wrap; color: var(--muted); font-size: 12.5px; margin-bottom: 12px; }
+  .stats b { color: var(--text); font-weight: 600; }
+  .compare { position: relative; width: 100%; background: #0a0c11; border-radius: 10px; overflow: hidden;
+             border: 1px solid var(--line); user-select: none; }
+  .compare img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .compare .after { width: 100%; }
+  .compare .before { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--pos, 50%)) 0 0); }
+  .compare .tag { position: absolute; top: 8px; padding: 2px 8px; border-radius: 20px;
+                  background: #000a; font-size: 11px; color: #dfe7f5; }
+  .tag.l { left: 8px; } .tag.r { right: 8px; }
+  .slider { margin-top: 10px; }
+  .actions { display: flex; gap: 10px; margin-top: 12px; align-items: center; }
+  .actions a { flex: 1; text-align: center; padding: 10px; border-radius: 10px; text-decoration: none;
+               background: var(--accent2); color: #06231a; font-weight: 700; }
+  .actions a.ghost { background: #1d2533; color: var(--text); font-weight: 500; }
+  .spinner { width: 34px; height: 34px; border: 3px solid #2a3446; border-top-color: var(--accent);
+             border-radius: 50%; animation: spin .8s linear infinite; margin: 0 auto 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>图片高清修复</h1>
+  <span>本地 MPS 推理 · 图片不出本机</span>
+</header>
+
+<main>
+  <section class="panel">
+    <div class="drop" id="drop">
+      拖拽图片到这里<br><span style="font-size:12px">或点击选择（PNG / JPG / WEBP）</span>
+    </div>
+    <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+    <img class="thumb" id="thumb" alt="">
+
+    <label class="field">模型</label>
+    <select id="model"></select>
+    <p class="hint" id="modelDesc"></p>
+
+    <div class="row">
+      <label class="field">放大倍数
+        <select id="scale">
+          <option value="0">模型原生</option>
+          <option value="2">2×</option>
+          <option value="3">3×</option>
+          <option value="4">4×</option>
+        </select>
+      </label>
+      <label class="field">切片（省内存）
+        <select id="tile">
+          <option value="-1">自动</option>
+          <option value="256">256</option>
+          <option value="384">384</option>
+          <option value="512">512</option>
+          <option value="0">整图</option>
+        </select>
+      </label>
+    </div>
+
+    <label class="field">AI 占比 <span id="blendVal">100%</span>（调低保留皮肤纹理）</label>
+    <input type="range" id="blend" min="0.5" max="1" step="0.05" value="1">
+
+    <label class="field">输出格式
+      <select id="format">
+        <option value="png">PNG（无损，体积大）</option>
+        <option value="jpg">JPG（质量 95）</option>
+        <option value="webp">WEBP（质量 95）</option>
+      </select>
+    </label>
+
+    <label class="check"><input type="checkbox" id="tta"> TTA 高质量模式（耗时 ×8）</label>
+
+    <button id="run" disabled>开始修复</button>
+    <p class="status" id="status"></p>
+  </section>
+
+  <section class="panel result">
+    <div class="empty" id="empty">
+      上传一张图片开始。<br>结果会在这里做前后对比。
+    </div>
+    <div id="resultWrap" hidden style="display:flex;flex-direction:column;flex:1">
+      <div class="stats" id="stats"></div>
+      <div class="compare" id="compare">
+        <img class="after" id="outImg" alt="修复后">
+        <img class="before" id="beforeImg" alt="原图">
+        <span class="tag l">原图</span><span class="tag r">修复后</span>
+      </div>
+      <input class="slider" type="range" id="pos" min="0" max="100" value="50">
+      <div class="actions">
+        <a id="download" href="#" download>下载成品</a>
+        <a class="ghost" id="again" href="#">再处理一张</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let file = null, running = false, last = null;
+
+fetch('/api/models').then(r => r.json()).then(({models}) => {
+  const sel = $('model');
+  sel.innerHTML = models.map(m =>
+    `<option value="${m.key}" data-scale="${m.scale}">${m.title} · ${m.scale}×</option>`).join('');
+  window.__descs = Object.fromEntries(models.map(m => [m.key, m.best_for || '']));
+  describe();
+});
+
+function describe() {
+  const opt = $('model').selectedOptions[0];
+  const models = [...$('model').options];
+  $('modelDesc').textContent = window.__descs?.[$('model').value] || '';
+}
+$('model').addEventListener('change', describe);
+
+function pick(f) {
+  if (!f || !f.type.startsWith('image/')) return;
+  file = f;
+  const url = URL.createObjectURL(f);
+  $('thumb').src = url; $('thumb').style.display = 'block';
+  $('drop').innerHTML = `<b>${f.name}</b><br><span style="font-size:12px">${(f.size/1024/1024).toFixed(1)} MB · 点击更换</span>`;
+  $('run').disabled = false;
+  $('status').textContent = '';
+}
+
+$('drop').onclick = () => $('file').click();
+$('file').onchange = e => pick(e.target.files[0]);
+['dragenter','dragover'].forEach(t => $('drop').addEventListener(t, e => {
+  e.preventDefault(); $('drop').classList.add('over');
+}));
+['dragleave','drop'].forEach(t => $('drop').addEventListener(t, e => {
+  e.preventDefault(); $('drop').classList.remove('over');
+}));
+$('drop').addEventListener('drop', e => pick(e.dataTransfer.files[0]));
+
+$('blend').oninput = e => $('blendVal').textContent = Math.round(e.target.value * 100) + '%';
+$('pos').oninput = e => $('compare').style.setProperty('--pos', e.target.value + '%');
+
+$('again').onclick = e => { e.preventDefault(); $('file').value = ''; $('file').click(); };
+
+$('run').onclick = async () => {
+  if (!file || running) return;
+  running = true; $('run').disabled = true; $('status').className = 'status';
+  $('status').textContent = '正在处理… 首次加载模型会慢一点';
+  $('empty').hidden = true; $('resultWrap').hidden = false;
+  $('outImg').src = ''; $('beforeImg').src = $('thumb').src;
+  $('compare').style.aspectRatio = '';
+  const wrap = $('resultWrap');
+  const spinner = document.createElement('div');
+  spinner.className = 'spinner'; spinner.id = 'spin';
+  wrap.prepend(spinner);
+
+  const started = Date.now();
+  const timer = setInterval(() => {
+    $('status').textContent = `正在处理… ${((Date.now()-started)/1000).toFixed(0)}s`;
+  }, 500);
+
+  const q = new URLSearchParams({
+    model: $('model').value,
+    scale: $('scale').value,
+    tile: $('tile').value,
+    blend: $('blend').value,
+    tta: $('tta').checked ? '1' : '0',
+    format: $('format').value,
+  });
+
+  try {
+    const res = await fetch('/api/upscale?' + q, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(file.name)},
+      body: file,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '处理失败');
+    last = data;
+    $('outImg').src = data.preview;
+    $('compare').style.aspectRatio = `${data.width} / ${data.height}`;
+    $('pos').value = 50; $('compare').style.setProperty('--pos', '50%');
+    $('stats').innerHTML =
+      `<span>输出 <b>${data.width}×${data.height}</b></span>` +
+      `<span>推理 <b>${data.seconds}s</b></span>` +
+      `<span>总计 <b>${data.total_seconds}s</b></span>`;
+    $('download').href = data.out_url;
+    $('download').download = file.name.replace(/\.[^.]+$/, '') + `_${$('model').value}_x${data.applied_scale}.${data.format}`;
+    $('status').textContent = '完成。拖动滑块做前后对比。';
+  } catch (err) {
+    $('status').className = 'status err';
+    $('status').textContent = '失败：' + err.message;
+  } finally {
+    clearInterval(timer);
+    document.getElementById('spin')?.remove();
+    running = false; $('run').disabled = false;
+  }
+};
+</script>
+</body>
+</html>

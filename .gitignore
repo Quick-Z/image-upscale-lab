@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# 权重体积大，不入库；用 scripts/download_models.sh 拉取
+models/*.pth
+models/*.safetensors
+models/*.onnx
+
+# 测试素材与输出
+samples/*
+!samples/.gitkeep
+results/
+output/
