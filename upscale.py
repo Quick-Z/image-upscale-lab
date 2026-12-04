@@ -230,7 +230,8 @@ def process_one(path: Path, out_path: Path, spec, desc, model, device, args, hal
 
     if alpha is not None:
         res.putalpha(alpha.resize(res.size, Image.LANCZOS))
-        if args.format == "jpg":
+        target_fmt = (args.format or out_path.suffix.lstrip(".")).lower()
+        if target_fmt in ("jpg", "jpeg"):
             bg = Image.new("RGB", res.size, (255, 255, 255))
             bg.paste(res, mask=res.getchannel("A"))
             res = bg
