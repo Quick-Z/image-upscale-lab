@@ -46,7 +46,7 @@
 
 ## 其他
 
-- `models/`、`samples/`、`results/` 不进 git。
+- `models/` 用 Git LFS 跟踪（`.gitattributes` 已配置），提交前用 `git lfs status` 确认是 LFS 指针；`samples/`、`results/` 不进 git。
 - 不要把图片贴进聊天窗口，只报告路径、尺寸、数量、耗时等文字指标。
 - 父目录 `娃娃商城爬取` 的规则（新测试开新批次、不覆盖旧成品）不适用于本项目，
   但产物仍写入 `results/`，不要改 `samples/` 里的原图。

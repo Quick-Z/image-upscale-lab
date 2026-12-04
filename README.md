@@ -104,10 +104,14 @@ PyTorch 用，需要对应的 `.pth` 权重。
 ## 安装
 
 ```bash
-cd ~/Documents/projects/image-upscale-lab
-bash scripts/download_models.sh          # 约 1GB，走 hf-mirror
+git clone https://github.com/Quick-Z/image-upscale-lab.git
+cd image-upscale-lab
+git lfs install && git lfs pull      # 模型权重约 1.3GB
 .venv/bin/python upscale.py --list-models
 ```
+
+模型权重用 Git LFS 跟踪。网络受限时可以跳过 LFS，改用
+`bash scripts/download_models.sh` 从 hf-mirror 重新下载（约 1GB）。
 
 本机已建好 `.venv`（Python 3.12 + torch 2.15 + spandrel 0.4.2）。
 重装依赖：
@@ -258,7 +262,8 @@ image-upscale-lab/
 ├── web.py                  # 本地网页服务
 ├── web/index.html          # 网页界面
 ├── models.json             # 模型清单（key → 权重/架构/用途）
-├── models/                 # 权重（不进 git）
+├── models/                 # 权重（Git LFS 跟踪）
+├── .gitattributes          # 模型权重的 LFS 规则
 ├── scripts/
 │   ├── download_models.sh  # 从 hf-mirror 下载权重
 │   └── bench.py            # 速度 + PSNR/SSIM 基准
