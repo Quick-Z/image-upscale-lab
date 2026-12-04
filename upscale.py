@@ -300,7 +300,7 @@ def main() -> None:
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--no-icc", action="store_true", help="不写入 ICC 色彩配置")
     ap.add_argument("--low-memory", action="store_true",
-                    help="低内存模式：每块推理后释放 MPS 缓存，峰值约降 3 倍，耗时多约 10%")
+                    help="低内存模式：每块推理后释放 MPS 缓存，峰值约降 3 倍，耗时多约 10%%")
     ap.add_argument("--max-output-mp", type=float, default=48,
                     help="单张输出像素上限（百万），默认 48；超过会跳过，防止爆内存")
     ap.add_argument("--report", type=Path, help="把每张图的耗时/尺寸写进 JSON")
