@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # 下载 models.json 里登记的全部权重。默认走 hf-mirror（本机直连 HF 会超时）。
+# 克隆时未拉 LFS 的话，models/ 里是 133 字节的指针文件；脚本会识别并重新下载。
 #   bash scripts/download_models.sh
 #   HF_ENDPOINT=https://huggingface.co bash scripts/download_models.sh
 set -euo pipefail
@@ -11,8 +12,13 @@ mkdir -p models
 fetch() {
   local out="models/$1" url="$HF/$2"
   if [[ -s "$out" ]]; then
-    echo "跳过 $1"
-    return
+    if head -c 200 "$out" | grep -q "git-lfs.github.com/spec"; then
+      echo "替换 LFS 指针 $1"
+      rm -f "$out"
+    else
+      echo "跳过 $1"
+      return
+    fi
   fi
   echo "下载 $1"
   curl -L --retry 4 --retry-all-errors --fail -C - -o "$out" "$url"
