@@ -11,40 +11,40 @@
 - 一张 1200×1800 商品图放大到 4800×7200，约 **16 秒**，输出 PNG 约 45MB。
 - 画质明显好于双三次插值：发丝、睫毛、布料纹理会被重建；代价是皮肤容易“磨皮”，
   可用 `--blend 0.75~0.85` 混回一部分原图纹理。
-- 24GB 内存是主要瓶颈：输出超过 ~35MP 时建议把 `--tile` 调到 256，或改用 2 倍模型。
+- 24GB 内存是主要瓶颈；加 `--low-memory` 后 34MP 输出的内存峰值从 14.5GB 降到 4.4GB，耗时只多约 10%。
 
 ## 硬件
 
-| 项目 | 配置 |
-|---|---|
-| 机型 | Mac mini (Mac18,5) |
-| 芯片 | Apple M6，12 核 CPU（2 超级核 + 4 性能核 + 6 能效核） |
-| GPU | 12 核，Metal 4 |
-| 内存 | 24 GB 统一内存 |
-| 系统 | macOS 27.2.1 |
-| 磁盘可用 | 约 190 GB |
-| 推理后端 | PyTorch 2.15 + MPS（无 CUDA） |
+| 项目   | 配置                                       |
+| ---- | ---------------------------------------- |
+| 机型   | Mac mini (Mac18,5)                       |
+| 芯片   | Apple M6，12 核 CPU（2 超级核 + 4 性能核 + 6 能效核） |
+| GPU  | 12 核，Metal 4                             |
+| 内存   | 24 GB 统一内存                               |
+| 系统   | macOS 27.2.1                             |
+| 磁盘可用 | 约 190 GB                                 |
+| 推理后端 | PyTorch 2.15 + MPS（无 CUDA）               |
 
 ## 实测速度
 
 测试图来自 `samples/`，`--precision auto`（ESRGAN 用 fp16，DAT/SwinIR 用 fp32）：
 
-| 场景 | 模型 | 耗时 | 备注 |
-|---|---|---|---|
-| 512² → 2048² | Real-ESRGAN x4 | 1.3 s | fp16；fp32 为 2.2 s |
-| 512² → 2048² | 4x-UltraSharp | 1.3 s | fp16 |
-| 512² → 2048² | 4xNomos8kDAT | 12.6 s | 注意力模型，慢约 9 倍 |
-| 512² → 2048² | SwinIR-L x4 | 18.4 s | 最慢 |
-| 1000² → 4000² | Real-ESRGAN x4 | 7.5 s | 含 PNG 编码 |
+| 场景                    | 模型             | 耗时     | 备注                 |
+| --------------------- | -------------- | ------ | ------------------ |
+| 512² → 2048²          | Real-ESRGAN x4 | 1.3 s  | fp16；fp32 为 2.2 s  |
+| 512² → 2048²          | 4x-UltraSharp  | 1.3 s  | fp16               |
+| 512² → 2048²          | 4xNomos8kDAT   | 12.6 s | 注意力模型，慢约 9 倍       |
+| 512² → 2048²          | SwinIR-L x4    | 18.4 s | 最慢                 |
+| 1000² → 4000²         | Real-ESRGAN x4 | 7.5 s  | 含 PNG 编码           |
 | 1200×1800 → 4800×7200 | Real-ESRGAN x4 | 15.9 s | 34.6MP 输出，PNG 45MB |
 
 内存峰值（`/usr/bin/time -l` 的 peak memory footprint，含 Metal 分配）：
 
-| 输出尺寸 | 峰值 | 说明 |
-|---|---|---|
-| 4000×4000 | 9.1 GB | 默认 tile 512 |
-| 4800×7200 | 14.5 GB | 默认 tile 512 |
-| 4800×7200 | 7.8 GB | `--tile 256`，耗时 18.6 s |
+| 输出尺寸      | 峰值      | 说明                     |
+| --------- | ------- | ---------------------- |
+| 4000×4000 | 9.1 GB  | 默认 tile 512            |
+| 4800×7200 | 14.5 GB | 默认 tile 512            |
+| 4800×7200 | 7.8 GB  | `--tile 256`，耗时 18.6 s |
 
 > 24GB 机器上同时开着浏览器/IDE 时，34MP 输出会吃紧。CLI 默认限制单张输出
 > 48MP，超过会跳过，可用 `--max-output-mp` 调整。
@@ -54,16 +54,16 @@
 构造方式：从 1200×1800 商品图裁 512×512 人脸区域作 ground truth，缩小 4 倍
 再压成 JPEG q55，让模型放大 4 倍后和原图比。`sharpness` 是拉普拉斯方差。
 
-| 模型 | PSNR | SSIM | 锐度 | 512² 耗时 |
-|---|---|---|---|---|
-| bicubic（对照） | **25.40** | **0.5249** | 6.6 | — |
-| Real-ESRGAN x4 | 23.83 | 0.4919 | 105.6 | 0.01 s |
-| 4x-UltraSharp | 24.06 | 0.4767 | 230.9 | 0.01 s |
-| 4x_foolhardy_Remacri | 24.55 | 0.5189 | 184.7 | 0.01 s |
-| 4x_NMKD-Siax | 23.99 | 0.4906 | 504.1 | 0.01 s |
-| 4xNomos8kDAT | 25.33 | 0.5297 | 69.5 | 0.64 s |
-| SwinIR-L x4 GAN | 24.92 | 0.5288 | 70.2 | 0.67 s |
-| 4x-UltraMix_Restore | 24.46 | 0.5057 | 150.4 | 0.01 s |
+| 模型                   | PSNR      | SSIM       | 锐度    | 512² 耗时 |
+| -------------------- | --------- | ---------- | ----- | ------- |
+| bicubic（对照）          | **25.40** | **0.5249** | 6.6   | —       |
+| Real-ESRGAN x4       | 23.83     | 0.4919     | 105.6 | 0.01 s  |
+| 4x-UltraSharp        | 24.06     | 0.4767     | 230.9 | 0.01 s  |
+| 4x_foolhardy_Remacri | 24.55     | 0.5189     | 184.7 | 0.01 s  |
+| 4x_NMKD-Siax         | 23.99     | 0.4906     | 504.1 | 0.01 s  |
+| 4xNomos8kDAT         | 25.33     | 0.5297     | 69.5  | 0.64 s  |
+| SwinIR-L x4 GAN      | 24.92     | 0.5288     | 70.2  | 0.67 s  |
+| 4x-UltraMix_Restore  | 24.46     | 0.5057     | 150.4 | 0.01 s  |
 
 放大 2 倍时双三次同样最高（28.03 / 0.7272）。原因是测试退化就是双三次缩小，
 等于让对照组“作弊”；GAN 模型会生成和原图不完全一致的高频细节，PSNR 反而吃亏。
@@ -83,10 +83,10 @@
 本机 `~/Documents/projects/upscayl-web` 是 Upscayl 的 Web 壳，后端是 ncnn + Vulkan
 （macOS 走 MoltenVK）。同一张 1000×1000 图放大 4 倍实测：
 
-| 后端 | 耗时 | 说明 |
-|---|---|---|
+| 后端                         | 耗时     | 说明              |
+| -------------------------- | ------ | --------------- |
 | ncnn / Vulkan（upscayl-bin） | 15.0 s | 能用，但依赖 MoltenVK |
-| PyTorch / MPS（本项目） | 7.5 s | 原生 Metal，快约一倍 |
+| PyTorch / MPS（本项目）         | 7.5 s  | 原生 Metal，快约一倍   |
 
 所以本项目不套 ncnn，直接用 PyTorch MPS；但借鉴了 Upscayl 的几个实用设计：
 
@@ -133,10 +133,34 @@ uv pip install --python .venv/bin/python \
 
 - 只监听 `127.0.0.1`，图片不上传外网。
 - 上传上限 60MB，单张输出上限 60MP；任务串行执行，避免 24GB 内存被并发撑爆。
-- 支持模型切换、2/3/4 倍、切片、AI 占比、TTA、PNG/JPG/WEBP。
+- 支持模型切换、2/3/4 倍、切片、AI 占比、TTA、低内存模式、PNG/JPG/WEBP。
 - 结果页有原图/成品滑块对比和一键下载。
 
 ## 用法
+
+直接用
+
+```
+# 网页版
+.venv/bin/python web.py
+
+# 单张
+.venv/bin/python upscale.py 图片.jpg -m ultrasharp-x4 --blend 0.8
+
+# 批量
+.venv/bin/python upscale.py 输入目录 -o 输出目录 -m realesrgan-x2
+
+# 4x 模型只出 2 倍
+.venv/bin/python upscale.py 图片.jpg -m ultrasharp-x4 -s 2
+
+# 最高质量（耗时 ×8）
+.venv/bin/python upscale.py 图片.jpg -m ultrasharp-x4 --tta
+
+```
+
+
+
+更多用法
 
 ```bash
 # 单张，默认 Real-ESRGAN x4，输出到 output/
@@ -158,7 +182,10 @@ uv pip install --python .venv/bin/python \
 .venv/bin/python upscale.py 图片.jpg -m denoise-1x
 
 # 大图控内存
-.venv/bin/python upscale.py 大图.jpg -m realesrgan-x2 --tile 256
+.venv/bin/python upscale.py 大图.jpg -m realesrgan-x2 --low-memory
+
+# 更极限：低内存 + 小切片
+.venv/bin/python upscale.py 大图.jpg -m realesrgan-x2 --low-memory --tile 256
 
 # 输出长边限制在 2048
 .venv/bin/python upscale.py 图片.jpg -m realesrgan-x4 --target-long-edge 2048
@@ -175,28 +202,28 @@ uv pip install --python .venv/bin/python \
 
 常用参数：
 
-| 参数 | 作用 |
-|---|---|
-| `-m/--model` | 模型 key，见 `--list-models` |
-| `--pre` | 放大前先跑一个 1x 修复模型（`denoise-1x` / `skin-detail-1x`） |
-| `--blend` | 0–1，AI 结果与原图双三次放大的混合比例，默认 1.0 |
-| `-s/--scale` | 最终倍数，不填=模型原生倍数 |
-| `--tta` | 8 向 TTA，质量略升，耗时 ×8 |
-| `--tile` | 切片大小，-1 自动，0 整图；大图用 256/384 省内存 |
-| `--precision` | `auto`（默认）/ `fp32` / `fp16` |
-| `--max-output-mp` | 单张输出像素上限，默认 48MP |
-| `--report` | 输出每张图的尺寸/耗时 JSON |
+| 参数                | 作用                                               |
+| ----------------- | ------------------------------------------------ |
+| `-m/--model`      | 模型 key，见 `--list-models`                         |
+| `--pre`           | 放大前先跑一个 1x 修复模型（`denoise-1x` / `skin-detail-1x`） |
+| `--blend`         | 0–1，AI 结果与原图双三次放大的混合比例，默认 1.0                    |
+| `-s/--scale`      | 最终倍数，不填=模型原生倍数                                   |
+| `--tta`           | 8 向 TTA，质量略升，耗时 ×8                               |
+| `--tile`          | 切片大小，-1 自动，0 整图；大图用 256/384 省内存                  |
+| `--precision`     | `auto`（默认）/ `fp32` / `fp16`                      |
+| `--max-output-mp` | 单张输出像素上限，默认 48MP                                 |
+| `--report`        | 输出每张图的尺寸/耗时 JSON                                 |
 
 ## 模型选择建议
 
-| 需求 | 推荐 |
-|---|---|
+| 需求          | 推荐                                        |
+| ----------- | ----------------------------------------- |
 | 商品图、通用照片，要快 | `realesrgan-x4`（或 `realesrgan-x2` 只要 2 倍） |
-| 人像/脸部，要锐 | `ultrasharp-x4`，配 `--blend 0.75` |
-| 自然照片，怕过锐 | `remacri-x4` |
-| 老照片、噪点、压缩块 | `--pre denoise-1x` + `remacri-x4` |
-| 细节优先、不赶时间 | `nomos8k-dat-x4` / `swinir-l-x4` |
-| 只修复不放大 | `denoise-1x`、`skin-detail-1x` |
+| 人像/脸部，要锐    | `ultrasharp-x4`，配 `--blend 0.75`          |
+| 自然照片，怕过锐    | `remacri-x4`                              |
+| 老照片、噪点、压缩块  | `--pre denoise-1x` + `remacri-x4`         |
+| 细节优先、不赶时间   | `nomos8k-dat-x4` / `swinir-l-x4`          |
+| 只修复不放大      | `denoise-1x`、`skin-detail-1x`             |
 
 ## 能力边界
 

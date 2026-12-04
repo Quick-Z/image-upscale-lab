@@ -49,6 +49,7 @@ def run_job(data: bytes, filename: str, params: dict) -> dict:
     tile = int(params.get("tile", -1))
     blend = min(1.0, max(0.0, float(params.get("blend", 1.0))))
     tta = params.get("tta") in ("1", "true", "on")
+    lowmem = params.get("lowmem") in ("1", "true", "on")
     fmt = (params.get("format") or "png").lower()
     if fmt not in {"png", "jpg", "webp"}:
         fmt = "png"
@@ -69,7 +70,8 @@ def run_job(data: bytes, filename: str, params: dict) -> dict:
             spec, desc, model, half = get_model(model_key, params.get("precision", "auto"))
             args = SimpleNamespace(tile=tile, overlap=24, quiet=True, tta=tta, blend=blend,
                                    format=fmt, quality=95, no_icc=False, target_long_edge=0,
-                                   scale=scale, suffix=None, model=model_key)
+                                   scale=scale, suffix=None, model=model_key,
+                                   low_memory=lowmem)
             job_id = uuid.uuid4().hex[:12]
             out_path = OUT_DIR / f"{job_id}.{fmt}"
             rec = U.process_one(src, out_path, spec, desc, model, DEVICE, args, half)
@@ -84,7 +86,7 @@ def run_job(data: bytes, filename: str, params: dict) -> dict:
             ow, oh = (int(v) for v in rec["out_size"].split("x"))
             return {"id": job_id, "width": ow, "height": oh, "seconds": rec["seconds"],
                     "out_url": f"/api/result/{job_id}", "preview": preview,
-                    "format": fmt, "model": model_key,
+                    "format": fmt, "model": model_key, "low_memory": lowmem,
                     "applied_scale": round(ow / w, 2)}
         finally:
             src.unlink(missing_ok=True)
