@@ -164,6 +164,10 @@ def main() -> None:
     args = ap.parse_args()
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    cutoff = time.time() - 7 * 86400
+    for old in OUT_DIR.glob("*"):
+        if old.is_file() and old.stat().st_mtime < cutoff:
+            old.unlink(missing_ok=True)
     srv = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     url = f"http://127.0.0.1:{args.port}"
     print(f"图片高清修复已启动：{url}  (Ctrl+C 退出)")
