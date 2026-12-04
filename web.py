@@ -125,7 +125,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             self._file(ROOT / "web" / "index.html", "text/html; charset=utf-8", attachment=False)
         elif path == "/api/models":
-            items = [{"key": k, **{kk: v[kk] for kk in ("title", "scale", "best_for")}}
+            items = [{"key": k, **{kk: v.get(kk) for kk in ("title", "scale", "best_for", "arch")}}
                      for k, v in U.REGISTRY.items() if v.get("scale", 1) > 1]
             self._json({"models": items})
         elif path.startswith("/api/result/"):

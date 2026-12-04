@@ -3,331 +3,1307 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>图片高清修复 · 本地</title>
+<meta name="theme-color" content="#0a0c11">
+<title>Upscale Lab · 本地图片高清修复</title>
 <style>
   :root {
-    --bg: #0d0f14; --panel: #151922; --line: #252c3a; --text: #e8ecf4;
-    --muted: #8b95a8; --accent: #6ea8fe; --accent2: #7ee0b8; --danger: #ff7a7a;
+    --bg: #0a0c11;
+    --panel: #12161f;
+    --panel-2: #0f131b;
+    --line: #232a39;
+    --line-soft: rgba(255,255,255,.06);
+    --text: #e8edf6;
+    --muted: #8b96aa;
+    --muted-2: #626e83;
+    --accent: #6ea8fe;
+    --accent-2: #7ee0b8;
+    --danger: #ff8f8f;
+    --radius: 18px;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 14px/1.55 -apple-system, "PingFang SC", "Helvetica Neue", sans-serif; }
-  header { padding: 20px 26px; border-bottom: 1px solid var(--line);
-           display: flex; align-items: baseline; gap: 12px; }
-  h1 { font-size: 17px; margin: 0; letter-spacing: .3px; }
-  header span { color: var(--muted); font-size: 12px; }
-  main { display: grid; grid-template-columns: 340px 1fr; gap: 18px; padding: 18px; max-width: 1500px; margin: 0 auto; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
-  .drop { border: 1.5px dashed #33405a; border-radius: 12px; padding: 26px 14px; text-align: center;
-          color: var(--muted); cursor: pointer; transition: .15s; }
-  .drop:hover, .drop.over { border-color: var(--accent); color: var(--text); background: #131c2b; }
-  .thumb { width: 100%; max-height: 220px; object-fit: contain; margin-top: 12px; border-radius: 8px; display: none; }
-  label.field { display: block; margin-top: 14px; color: var(--muted); font-size: 12px; }
-  select, input[type=number] { width: 100%; margin-top: 5px; padding: 9px 10px; border-radius: 9px;
-    border: 1px solid var(--line); background: #0f131b; color: var(--text); font-size: 13px; }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; min-height: 17px; }
-  .check { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: var(--text); font-size: 13px; }
-  input[type=range] { width: 100%; accent-color: var(--accent); }
-  button { width: 100%; margin-top: 16px; padding: 11px; border: 0; border-radius: 10px; cursor: pointer;
-           background: var(--accent); color: #08111f; font-weight: 700; font-size: 14px; }
-  button:disabled { opacity: .45; cursor: default; }
-  .status { margin-top: 10px; font-size: 12.5px; color: var(--muted); white-space: pre-wrap; }
-  .status.err { color: var(--danger); }
-  .result { min-height: 420px; display: flex; flex-direction: column; }
-  .empty { margin: auto; color: #4d5769; text-align: center; }
-  .stats { display: flex; gap: 18px; flex-wrap: wrap; color: var(--muted); font-size: 12.5px; margin-bottom: 12px; }
-  .stats b { color: var(--text); font-weight: 600; }
+  [hidden] { display: none !important; }
+  html { color-scheme: dark; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+    font: 14px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(900px 520px at 18% -12%, rgba(84,116,255,.20), transparent 62%),
+      radial-gradient(760px 480px at 88% -8%, rgba(64,214,174,.10), transparent 60%),
+      radial-gradient(1000px 700px at 50% 110%, rgba(82,100,190,.08), transparent 60%);
+  }
+  ::selection { background: rgba(110,168,254,.35); }
+  :focus-visible { outline: 2px solid rgba(110,168,254,.85); outline-offset: 2px; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    position: sticky; top: 0; z-index: 40; height: 64px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 0 max(16px, calc((100vw - 1520px) / 2));
+    background: rgba(10,12,17,.72); border-bottom: 1px solid var(--line-soft);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  }
+  .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .logo {
+    width: 34px; height: 34px; border-radius: 10px; flex: none;
+    display: grid; place-items: center; color: #07111f;
+    background: linear-gradient(135deg, #9dc0ff, #7ee0b8);
+    box-shadow: 0 4px 18px rgba(110,168,254,.28);
+  }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+  .brand-text strong { font-size: 14.5px; letter-spacing: -.2px; }
+  .brand-text small { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .top-badges { display: flex; align-items: center; gap: 8px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line);
+    background: rgba(18,22,31,.6); color: #aeb9cb; font-size: 11.5px; white-space: nowrap;
+  }
+  .badge .dot {
+    width: 6px; height: 6px; border-radius: 50%; background: #5fe3a1;
+    box-shadow: 0 0 0 3px rgba(95,227,161,.14); animation: pulse 2.4s infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+
+  /* ---------- hero ---------- */
+  .hero {
+    min-height: calc(100dvh - 64px);
+    max-width: 900px; margin: 0 auto; padding: 56px 20px 64px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; animation: fadeUp .4s ease both;
+  }
+  .eyebrow {
+    font-size: 10.5px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase;
+    color: #8fb6ff; padding: 6px 12px; border-radius: 999px;
+    border: 1px solid rgba(110,168,254,.26); background: rgba(110,168,254,.08);
+  }
+  h1 {
+    margin: 20px 0 0; font-size: clamp(36px, 5.6vw, 60px); line-height: 1.08;
+    letter-spacing: -.035em; font-weight: 750;
+  }
+  h1 em {
+    font-style: normal;
+    background: linear-gradient(100deg, #9dc0ff 10%, #7ee0b8 90%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero > p {
+    margin: 18px auto 0; max-width: 660px; color: var(--muted);
+    font-size: 14.5px; line-height: 1.7;
+  }
+  .dropzone {
+    width: 100%; max-width: 640px; margin-top: 34px; padding: 42px 24px 38px;
+    border: 1.5px dashed #2e394d; border-radius: 22px; cursor: pointer;
+    background: linear-gradient(180deg, rgba(22,27,38,.72), rgba(13,17,24,.72));
+    transition: border-color .16s, background .16s, transform .16s, box-shadow .16s;
+  }
+  .dropzone:hover, .dropzone.over {
+    border-color: #6ea8fe; background: linear-gradient(180deg, rgba(30,40,60,.8), rgba(14,19,29,.8));
+    transform: translateY(-1px); box-shadow: 0 18px 50px rgba(60,100,220,.12);
+  }
+  .dz-icon {
+    width: 58px; height: 58px; margin: 0 auto 15px; border-radius: 17px;
+    display: grid; place-items: center; color: #a9c6ff;
+    background: linear-gradient(135deg, rgba(110,168,254,.22), rgba(126,224,184,.13));
+    border: 1px solid rgba(110,168,254,.28);
+  }
+  .dropzone strong { display: block; font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+  .dropzone > span { display: block; margin-top: 5px; font-size: 13px; color: var(--muted); }
+  .dropzone .dz-meta {
+    display: inline-flex; margin-top: 16px; padding: 4px 10px; border-radius: 999px;
+    font-size: 11px; color: var(--muted-2); background: rgba(255,255,255,.035);
+    border: 1px solid var(--line-soft);
+  }
+  .paste-hint { margin: 14px 0 0; font-size: 12px; color: var(--muted-2); }
+  kbd {
+    display: inline-block; min-width: 20px; padding: 1px 5px; margin: 0 1px;
+    border: 1px solid #313a4c; border-bottom-width: 2px; border-radius: 5px;
+    background: #151a24; color: #aab5c7; font: 10.5px/1.5 inherit;
+  }
+  .features {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+    margin-top: 38px; width: 100%;
+  }
+  .feature {
+    flex: 1 1 200px; max-width: 240px; min-width: 180px;
+    display: flex; align-items: flex-start; gap: 10px; text-align: left;
+    padding: 13px 14px; border: 1px solid var(--line); border-radius: 13px;
+    background: rgba(18,22,31,.5);
+  }
+  .feature svg { flex: none; margin-top: 2px; color: #87a8e8; }
+  .feature b { display: block; font-size: 12.5px; font-weight: 600; }
+  .feature small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--muted); }
+
+  /* ---------- editor ---------- */
+  .editor {
+    display: grid; grid-template-columns: 384px minmax(0, 1fr); gap: 18px;
+    max-width: 1560px; margin: 0 auto; padding: 18px 20px 28px;
+    align-items: start; animation: fadeUp .35s ease both;
+  }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  .side {
+    position: sticky; top: 82px; max-height: calc(100dvh - 110px);
+    display: flex; flex-direction: column;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); overflow: hidden;
+  }
+  .side.is-running .side-scroll { opacity: .55; pointer-events: none; }
+  .side.is-running .file-card { opacity: .5; pointer-events: none; }
+  .side-scroll {
+    overflow-y: auto; padding: 15px 16px 18px;
+    display: flex; flex-direction: column; gap: 18px; min-height: 0;
+    scrollbar-width: thin; scrollbar-color: #2a3346 transparent;
+  }
+  .side-scroll::-webkit-scrollbar { width: 8px; }
+  .side-scroll::-webkit-scrollbar-thumb { background: #2a3346; border-radius: 99px; }
+
+  .file-card {
+    display: flex; align-items: center; gap: 11px; padding: 12px 14px;
+    border-bottom: 1px solid var(--line); background: rgba(255,255,255,.015); flex: none;
+  }
+  .file-card img {
+    width: 46px; height: 46px; border-radius: 9px; object-fit: cover; flex: none;
+    background: #0b0e14; border: 1px solid var(--line-soft);
+  }
+  .fc-main { flex: 1; min-width: 0; }
+  .fc-main b {
+    display: block; font-size: 12.5px; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .fc-main span { display: block; margin-top: 1px; font-size: 11.5px; color: var(--muted); }
+  .x-btn {
+    width: 28px; height: 28px; flex: none; border-radius: 8px; cursor: pointer;
+    border: 1px solid transparent; background: transparent; color: var(--muted);
+    font-size: 18px; line-height: 1; display: grid; place-items: center;
+  }
+  .x-btn:hover { background: #1b2130; color: var(--text); border-color: var(--line); }
+
+  .section-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 9px; font-size: 11.5px; font-weight: 650; letter-spacing: .04em;
+    color: #aab5c7; text-transform: uppercase;
+  }
+  .section-head small { font-size: 10.5px; font-weight: 500; letter-spacing: 0; color: var(--muted-2); text-transform: none; }
+  .presets { display: flex; flex-wrap: wrap; gap: 7px; }
+  .preset {
+    padding: 7px 8px; border-radius: 9px; border: 1px solid var(--line);
+    background: #10141c; color: #c3cddd; font-size: 11.5px; cursor: pointer;
+    transition: border-color .15s, background .15s, color .15s;
+  }
+  .preset:hover { border-color: #3a4763; }
+  .preset.is-active {
+    background: rgba(110,168,254,.14); border-color: rgba(110,168,254,.55); color: #dbe7ff;
+  }
+
+  .model-list {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  .model-card {
+    display: flex; flex-direction: column; gap: 5px; text-align: left;
+    padding: 9px 10px 10px; border-radius: 11px; cursor: pointer;
+    border: 1px solid var(--line); background: #0f131b; color: var(--text);
+    transition: border-color .15s, background .15s, box-shadow .15s;
+  }
+  .model-card:hover { border-color: #38445c; }
+  .model-card.is-active {
+    border-color: rgba(110,168,254,.62); background: rgba(110,168,254,.08);
+    box-shadow: inset 0 0 0 1px rgba(110,168,254,.18);
+  }
+  .mc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+  .mc-name {
+    font-size: 11.5px; font-weight: 600; line-height: 1.35; letter-spacing: -.1px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .mc-scale {
+    flex: none; font-size: 9.5px; font-weight: 700; color: #9dc0ff;
+    padding: 1px 5px; border-radius: 5px; background: rgba(110,168,254,.12);
+  }
+  .mc-desc {
+    font-size: 10.5px; line-height: 1.4; color: var(--muted);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .mc-arch { font-size: 9px; letter-spacing: .06em; color: var(--muted-2); text-transform: uppercase; }
+
+  .advanced { border-top: 1px solid var(--line); padding-top: 11px; }
+  .advanced summary {
+    list-style: none; display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; font-size: 11.5px; font-weight: 650; letter-spacing: .04em;
+    color: #aab5c7; text-transform: uppercase; user-select: none;
+  }
+  .advanced summary::-webkit-details-marker { display: none; }
+  .advanced summary svg { transition: transform .2s; color: var(--muted); }
+  .advanced[open] summary svg { transform: rotate(180deg); }
+  .adv-body { display: flex; flex-direction: column; gap: 14px; padding-top: 15px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .field { display: block; font-size: 11.5px; color: var(--muted); }
+  .field > span { display: block; margin-bottom: 6px; }
+  .field .field-note { color: var(--muted-2); font-size: 10.5px; }
+  select {
+    width: 100%; padding: 8px 9px; border-radius: 8px; border: 1px solid var(--line);
+    background: #0d1119; color: var(--text); font-size: 12px; color-scheme: dark;
+  }
+  input[type=range] { width: 100%; margin: 2px 0 0; accent-color: var(--accent); }
+
+  .seg {
+    display: flex; gap: 3px; padding: 3px; margin-top: 7px;
+    background: #0d1119; border: 1px solid var(--line); border-radius: 9px;
+  }
+  .seg label { position: relative; flex: 1; }
+  .seg input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .seg span {
+    display: block; padding: 6px 4px; border-radius: 6px; text-align: center;
+    font-size: 11px; color: #93a0b5; pointer-events: none; transition: background .15s, color .15s;
+  }
+  .seg input:checked + span { background: #222b3d; color: #e8eeff; box-shadow: 0 1px 2px rgba(0,0,0,.35); }
+  .seg input:focus-visible + span { outline: 2px solid rgba(110,168,254,.75); }
+
+  .toggle-row { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .toggle-copy { flex: 1; min-width: 0; }
+  .toggle-copy b { display: block; font-size: 12px; font-weight: 600; color: #dbe3ef; }
+  .toggle-copy small { display: block; margin-top: 2px; font-size: 10.5px; line-height: 1.45; color: var(--muted); }
+  .toggle {
+    width: 36px; height: 20px; flex: none; border-radius: 999px; background: #252d3d;
+    position: relative; transition: background .18s;
+  }
+  .toggle::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+    border-radius: 50%; background: #8e9bb1; transition: transform .18s, background .18s;
+  }
+  .toggle-row input:checked + .toggle { background: #4f7df0; }
+  .toggle-row input:checked + .toggle::after { transform: translateX(16px); background: #fff; }
+  .toggle-row input:focus-visible + .toggle { outline: 2px solid rgba(110,168,254,.85); outline-offset: 2px; }
+
+  .run-area {
+    flex: none; padding: 13px 16px 15px; border-top: 1px solid var(--line);
+    background: rgba(10,13,19,.72);
+  }
+  .estimate {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px;
+    min-height: 17px; margin-bottom: 9px; font-size: 11.5px; color: var(--muted);
+  }
+  .estimate b { color: #dfe8f7; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .estimate .model-tag { color: #a9c4ff; font-weight: 600; }
+  .estimate .warn { color: #ff9d9d; }
+  .run-btn {
+    width: 100%; height: 44px; border: 0; border-radius: 11px; cursor: pointer;
+    background: linear-gradient(135deg, #8ab1ff, #6d8ffb); color: #07111f;
+    font: 700 14.5px/1 inherit; letter-spacing: .01em;
+    box-shadow: 0 8px 24px rgba(80,120,240,.18);
+    transition: filter .15s, transform .15s, opacity .15s;
+  }
+  .run-btn:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); }
+  .run-btn:active:not(:disabled) { transform: translateY(0); }
+  .run-btn:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+  .run-status { margin: 8px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--danger); }
+  .run-status:empty { display: none; }
+
+  /* ---------- viewer ---------- */
+  .viewer {
+    display: flex; flex-direction: column; height: calc(100dvh - 110px); min-height: 540px;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); overflow: hidden; scroll-margin-top: 76px;
+  }
+  .viewer-head {
+    flex: none; display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line);
+    background: rgba(255,255,255,.012); min-height: 58px;
+  }
+  .viewer-title { min-width: 0; }
+  .viewer-title b {
+    display: block; font-size: 13px; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .viewer-title span { display: block; margin-top: 1px; font-size: 11.5px; color: var(--muted); }
+  .viewer-tools { display: flex; align-items: center; gap: 8px; flex: none; transition: opacity .2s; }
+  .viewer.is-running .viewer-tools, .viewer.is-running .viewer-foot { opacity: .45; pointer-events: none; }
+  .seg-view {
+    display: flex; gap: 3px; padding: 3px;
+    background: #0d1119; border: 1px solid var(--line); border-radius: 9px;
+  }
+  .seg-view button {
+    border: 0; background: none; padding: 5px 10px; border-radius: 6px; cursor: pointer;
+    color: #8e9bb1; font-size: 11.5px;
+  }
+  .seg-view button.is-active { background: #222b3d; color: #e8eeff; }
+  .ghost-btn {
+    padding: 7px 11px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--line); background: #141a24; color: #c3cddd; font-size: 11.5px;
+  }
+  .ghost-btn:hover { border-color: #3a4763; color: var(--text); }
+
+  .stage {
+    position: relative; flex: 1; min-height: 0; padding: 18px;
+    display: flex; align-items: center; justify-content: center;
+    background:
+      radial-gradient(900px 420px at 50% 0%, rgba(110,168,254,.07), transparent 65%),
+      #0a0d13;
+  }
+  .stage-img {
+    width: 100%; height: 100%; object-fit: contain;
+    border-radius: 10px;
+  }
+
   .compare {
-    --pos: 50%; --ar: 1.5;
-    --max-h: max(300px, calc(100vh - 270px));
-    --max-h: max(300px, calc(100dvh - 270px));
-    position: relative; width: min(100%, calc(var(--max-h) * var(--ar)));
-    aspect-ratio: var(--ar); max-height: var(--max-h); margin: 0 auto;
-    background: #0a0c11; border: 1px solid var(--line); border-radius: 10px;
-    overflow: hidden; user-select: none; -webkit-user-select: none;
+    --pos: 50%;
+    position: relative; width: 640px; height: 420px;
+    border-radius: 12px; overflow: hidden; background: #080a0e;
+    border: 1px solid rgba(255,255,255,.08);
+    user-select: none; -webkit-user-select: none;
     touch-action: pan-y; cursor: col-resize; outline: none;
   }
-  .compare:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
   .compare.dragging { cursor: grabbing; }
-  .compare.loading { cursor: default; }
-  .compare img { position: absolute; inset: 0; display: block; width: 100%; height: 100%;
-                 object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
+  .compare img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; pointer-events: none; -webkit-user-drag: none;
+  }
   .compare .before { clip-path: inset(0 calc(100% - var(--pos)) 0 0); }
-  .compare.loading .before { clip-path: none; }
-  .compare.loading .after, .compare.loading .divider,
-  .compare.loading .tag, .compare.loading .coach { display: none; }
-  .compare .tag { position: absolute; top: 8px; padding: 2px 8px; border-radius: 20px;
-                  background: #000a; font-size: 11px; color: #dfe7f5; backdrop-filter: blur(4px); }
-  .tag.l { left: 8px; } .tag.r { right: 8px; }
-  .divider { position: absolute; top: 0; bottom: 0; left: var(--pos); width: 2px; margin-left: -1px;
-             background: #fff; box-shadow: 0 0 0 .5px #0008, 0 0 12px #000b; pointer-events: none; }
-  .grip { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; border-radius: 50%;
-          transform: translate(-50%, -50%); display: grid; place-items: center;
-          background: #fff; color: #10131a; box-shadow: 0 2px 14px #000a; transition: transform .12s ease; }
-  .compare:hover .grip, .compare.dragging .grip { transform: translate(-50%, -50%) scale(1.07); }
-  .coach { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
-           padding: 5px 12px; border-radius: 20px; background: #000b; color: #e8ecf4;
-           font-size: 12px; white-space: nowrap; pointer-events: none;
-           opacity: 1; transition: opacity .35s; }
+  .compare .tag {
+    position: absolute; top: 10px; z-index: 2;
+    padding: 3px 9px; border-radius: 999px;
+    background: rgba(0,0,0,.62); color: #e2e9f5; font-size: 10.5px;
+    backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,.1);
+  }
+  .tag.l { left: 10px; }
+  .tag.r { right: 10px; }
+  .divider {
+    position: absolute; top: 0; bottom: 0; left: var(--pos); width: 2px; margin-left: -1px;
+    background: #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.5), 0 0 14px rgba(0,0,0,.6);
+    pointer-events: none; z-index: 3;
+  }
+  .grip {
+    position: absolute; top: 50%; left: 50%; width: 42px; height: 42px; border-radius: 50%;
+    transform: translate(-50%, -50%); display: grid; place-items: center;
+    background: #fff; color: #10131a; box-shadow: 0 2px 16px rgba(0,0,0,.55);
+    transition: transform .12s ease;
+  }
+  .compare:hover .grip, .compare.dragging .grip { transform: translate(-50%, -50%) scale(1.08); }
+  .coach {
+    position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+    z-index: 2; padding: 5px 12px; border-radius: 999px; white-space: nowrap;
+    background: rgba(0,0,0,.62); border: 1px solid rgba(255,255,255,.1);
+    color: #e8edf6; font-size: 11.5px; pointer-events: none;
+    backdrop-filter: blur(6px); opacity: 1; transition: opacity .35s;
+  }
   .compare.used .coach { opacity: 0; }
-  .actions { display: flex; gap: 10px; margin-top: 12px; align-items: center; }
-  .actions a { flex: 1; text-align: center; padding: 10px; border-radius: 10px; text-decoration: none;
-               background: var(--accent2); color: #06231a; font-weight: 700; }
-  .actions a.ghost { background: #1d2533; color: var(--text); font-weight: 500; }
-  .spinner { width: 34px; height: 34px; border: 3px solid #2a3446; border-top-color: var(--accent);
-             border-radius: 50%; animation: spin .8s linear infinite; margin: 0 auto 12px; }
+
+  .busy {
+    position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px;
+    background: rgba(9,12,18,.8); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
+  }
+  .spinner {
+    width: 38px; height: 38px; border-radius: 50%;
+    border: 2.5px solid rgba(255,255,255,.12); border-top-color: #8fb3ff;
+    animation: spin .8s linear infinite;
+  }
   @keyframes spin { to { transform: rotate(360deg); } }
+  .busy b { font-size: 14px; font-weight: 600; }
+  .busy small { font-size: 11.5px; color: var(--muted); text-align: center; max-width: 320px; }
+  .busy time { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; color: #cfe0ff; }
+  .bar { width: 220px; height: 4px; border-radius: 99px; background: #20283a; overflow: hidden; }
+  .bar i {
+    display: block; width: 40%; height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, #5f8cff, #7ee0b8);
+    animation: slide 1.3s ease-in-out infinite;
+  }
+  @keyframes slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(360%); } }
+
+  .viewer-foot {
+    flex: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 12px 16px; border-top: 1px solid var(--line); background: rgba(12,15,22,.55);
+  }
+  .stats { display: flex; flex-wrap: wrap; gap: 7px; flex: 1; min-width: 0; }
+  .chip {
+    font-size: 11px; color: #9ca8bc; background: #11151e;
+    border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px;
+  }
+  .chip b { color: #e6edf9; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .foot-actions { display: flex; gap: 8px; flex: none; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 38px; padding: 0 16px; border-radius: 9px; cursor: pointer;
+    font-size: 12.5px; font-weight: 650; text-decoration: none; white-space: nowrap;
+    border: 1px solid transparent; transition: filter .15s, border-color .15s;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #7ee0b8, #63cfc2); color: #05231b;
+    box-shadow: 0 6px 20px rgba(80,200,160,.15);
+  }
+  .btn-primary:hover { filter: brightness(1.06); }
+  .btn-ghost { background: #1a2130; color: #dce4f2; border-color: var(--line); }
+  .btn-ghost:hover { border-color: #3a4763; }
+
+  /* ---------- overlays ---------- */
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; z-index: 120;
+    transform: translate(-50%, 14px); opacity: 0; pointer-events: none;
+    max-width: min(92vw, 560px); padding: 11px 16px; border-radius: 11px;
+    background: #1b2330; border: 1px solid #33405a; color: #e8edf6;
+    font-size: 12.5px; box-shadow: 0 14px 40px rgba(0,0,0,.45);
+    transition: opacity .2s, transform .2s;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.err { border-color: rgba(255,122,122,.5); background: #2a1719; color: #ffdada; }
+
+  .drag-overlay {
+    position: fixed; inset: 0; z-index: 110; display: none;
+    place-items: center; background: rgba(7,9,14,.82);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  .drag-overlay.show { display: grid; }
+  .drag-box {
+    padding: 56px 72px; border: 2px dashed #6ea8fe; border-radius: 24px;
+    background: rgba(110,168,254,.08); text-align: center; pointer-events: none;
+  }
+  .drag-box strong { display: block; font-size: 18px; margin-top: 12px; }
+  .drag-box span { display: block; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+  .drag-box svg { color: #9dc0ff; }
+
+  @media (max-width: 1120px) {
+    .editor { grid-template-columns: 348px minmax(0, 1fr); }
+  }
+  @media (max-width: 900px) {
+    .topbar { height: 58px; }
+    .hero { min-height: auto; padding: 46px 18px 56px; }
+    .editor { grid-template-columns: 1fr; padding: 14px; }
+    .viewer { order: -1; }
+    .side { position: static; max-height: none; }
+    .side-scroll { overflow: visible; }
+    .model-list { max-height: none; }
+    .viewer { height: auto; min-height: 0; }
+    .stage { flex: none; height: 54vh; min-height: 320px; }
+    .viewer-foot .foot-actions { width: 100%; }
+    .viewer-foot .btn { flex: 1; }
+  }
+  @media (max-width: 620px) {
+    .brand-text small { display: none; }
+    .top-badges .badge:nth-child(2) { display: none; }
+    h1 { font-size: 34px; }
+    .hero > p { font-size: 13.5px; }
+    .dropzone { padding: 34px 16px 30px; }
+    .features { gap: 8px; }
+    .feature { flex: 1 1 100%; max-width: none; }
+    .viewer-head { flex-wrap: wrap; }
+    .viewer-tools { margin-left: auto; }
+    .seg-view button { padding: 5px 8px; font-size: 11px; }
+    .stats { gap: 6px; }
+    .chip { padding: 4px 7px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>图片高清修复</h1>
-  <span>本地 MPS 推理 · 图片不出本机</span>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>
+        <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/>
+      </svg>
+    </span>
+    <span class="brand-text">
+      <strong>Upscale Lab</strong>
+      <small>本地图片高清修复</small>
+    </span>
+  </div>
+  <div class="top-badges">
+    <span class="badge"><span class="dot" aria-hidden="true"></span>本地运行</span>
+    <span class="badge">图片不出本机</span>
+  </div>
 </header>
 
 <main>
-  <section class="panel">
-    <div class="drop" id="drop">
-      拖拽图片到这里<br><span style="font-size:12px">或点击选择（PNG / JPG / WEBP）</span>
+  <!-- step 1: upload -->
+  <section class="hero" id="hero">
+    <span class="eyebrow">Local AI Upscaler</span>
+    <h1>把模糊的照片<br>变成<em>高清大图</em></h1>
+    <p>本地 AI 超分与细节修复。支持人像、商品图、老照片，最高 4 倍放大，全程不联网。</p>
+
+    <div class="dropzone" id="drop" role="button" tabindex="0" aria-label="选择或拖入图片">
+      <div class="dz-icon" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="16" rx="3"/>
+          <circle cx="8.5" cy="9.5" r="1.6"/>
+          <path d="M4 17l4.8-4.8a2 2 0 0 1 2.8 0L20 20"/>
+        </svg>
+      </div>
+      <strong>拖入图片，或点击选择</strong>
+      <span>支持 PNG / JPG / WEBP</span>
+      <span class="dz-meta">单张最大 60MB · 输出上限 60MP</span>
     </div>
-    <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
-    <img class="thumb" id="thumb" alt="">
+    <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp" hidden>
+    <p class="paste-hint">也可以直接按 <kbd>⌘</kbd><kbd>V</kbd> 粘贴剪贴板里的图片</p>
 
-    <label class="field">模型</label>
-    <select id="model"></select>
-    <p class="hint" id="modelDesc"></p>
-
-    <div class="row">
-      <label class="field">放大倍数
-        <select id="scale">
-          <option value="0">模型原生</option>
-          <option value="2">2×</option>
-          <option value="3">3×</option>
-          <option value="4">4×</option>
-        </select>
-      </label>
-      <label class="field">切片（省内存）
-        <select id="tile">
-          <option value="-1">自动</option>
-          <option value="256">256</option>
-          <option value="384">384</option>
-          <option value="512">512</option>
-          <option value="0">整图</option>
-        </select>
-      </label>
+    <div class="features">
+      <div class="feature">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/><path d="M7 7l10 10M17 7L7 17" opacity=".35"/></svg>
+        <div><b>最高 4× 放大</b><small>Real-ESRGAN 系列模型</small></div>
+      </div>
+      <div class="feature">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20c.8-3.6 3.7-5.8 7.5-5.8s6.7 2.2 7.5 5.8"/></svg>
+        <div><b>人像与商品细节</b><small>皮肤、发丝、文字更自然</small></div>
+      </div>
+      <div class="feature">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.2c0 4.4-2.9 8.3-7 9.8-4.1-1.5-7-5.4-7-9.8V6l7-3z"/><path d="M9.2 12l2 2 3.6-3.8"/></svg>
+        <div><b>完全本地处理</b><small>不上传，不排队，无账号</small></div>
+      </div>
     </div>
-
-    <label class="field">AI 占比 <span id="blendVal">100%</span>（调低保留皮肤纹理）</label>
-    <input type="range" id="blend" min="0.5" max="1" step="0.05" value="1">
-
-    <label class="field">输出格式
-      <select id="format">
-        <option value="png">PNG（无损，体积大）</option>
-        <option value="jpg">JPG（质量 95）</option>
-        <option value="webp">WEBP（质量 95）</option>
-      </select>
-    </label>
-
-    <label class="check"><input type="checkbox" id="tta"> TTA 高质量模式（耗时 ×8）</label>
-    <label class="check"><input type="checkbox" id="lowmem"> 低内存模式（内存约降 3 倍，慢约 10%）</label>
-
-    <button id="run" disabled>开始修复</button>
-    <p class="status" id="status"></p>
   </section>
 
-  <section class="panel result">
-    <div class="empty" id="empty">
-      上传一张图片开始。<br>结果会在这里做前后对比。
-    </div>
-    <div id="resultWrap" hidden style="display:flex;flex-direction:column;flex:1">
-      <div class="stats" id="stats"></div>
-      <div class="compare loading" id="compare" role="slider" tabindex="0"
-           aria-label="原图与修复后的前后对比" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
-        <img class="after" id="outImg" alt="修复后" draggable="false">
-        <img class="before" id="beforeImg" alt="原图" draggable="false">
-        <div class="divider" aria-hidden="true">
-          <div class="grip">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M8.5 6 3.5 12l5 6M15.5 6l5 6-5 6"/>
-            </svg>
-          </div>
+  <!-- step 2: workspace -->
+  <section class="editor" id="editor" hidden>
+    <aside class="side" id="side">
+      <div class="file-card">
+        <img id="fileThumb" alt="">
+        <div class="fc-main">
+          <b id="fileName"></b>
+          <span id="fileMeta"></span>
         </div>
-        <span class="tag l">原图</span><span class="tag r">修复后</span>
-        <span class="coach">左右拖动对比 · 双击复位</span>
+        <button class="x-btn" id="removeBtn" type="button" title="移除图片" aria-label="移除图片">×</button>
       </div>
-      <div class="actions">
-        <a id="download" href="#" download>下载成品</a>
-        <a class="ghost" id="again" href="#">再处理一张</a>
+
+      <div class="side-scroll">
+        <div class="section">
+          <div class="section-head"><span>快速选择</span><small>按用途挑模型</small></div>
+          <div class="presets" id="presets"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-head"><span>全部模型</span><small id="modelCount"></small></div>
+          <div class="model-list" id="modelList" role="group" aria-label="选择模型"></div>
+        </div>
+
+        <details class="advanced" id="advanced">
+          <summary>
+            <span>高级设置</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </summary>
+          <div class="adv-body">
+            <div class="grid2">
+              <label class="field"><span>放大倍数</span>
+                <select id="scale">
+                  <option value="0">模型原生</option>
+                  <option value="2">2×</option>
+                  <option value="3">3×</option>
+                  <option value="4">4×</option>
+                </select>
+              </label>
+              <label class="field"><span>切片大小</span>
+                <select id="tile">
+                  <option value="-1">自动</option>
+                  <option value="256">256（最省内存）</option>
+                  <option value="384">384</option>
+                  <option value="512">512</option>
+                  <option value="0">整图</option>
+                </select>
+              </label>
+            </div>
+
+            <label class="field"><span>AI 占比 <b id="blendVal" style="color:#dfe8f7">100%</b> <span class="field-note">调低保留皮肤纹理</span></span>
+              <input type="range" id="blend" min="0.5" max="1" step="0.05" value="1">
+            </label>
+
+            <div class="field">
+              <span>输出格式</span>
+              <div class="seg" id="formats">
+                <label><input type="radio" name="format" value="png" checked><span>PNG</span></label>
+                <label><input type="radio" name="format" value="jpg"><span>JPG</span></label>
+                <label><input type="radio" name="format" value="webp"><span>WEBP</span></label>
+              </div>
+            </div>
+
+            <label class="toggle-row">
+              <span class="toggle-copy"><b>TTA 质量增强</b><small>耗时约 ×8，出片时再用</small></span>
+              <input type="checkbox" id="tta" class="sr-only">
+              <span class="toggle" aria-hidden="true"></span>
+            </label>
+
+            <label class="toggle-row">
+              <span class="toggle-copy"><b>低内存模式</b><small>峰值内存约降 3 倍，慢约 10%</small></span>
+              <input type="checkbox" id="lowmem" class="sr-only">
+              <span class="toggle" aria-hidden="true"></span>
+            </label>
+          </div>
+        </details>
       </div>
-    </div>
+
+      <div class="run-area">
+        <div class="estimate" id="estimate">预计输出 —</div>
+        <button class="run-btn" id="run" type="button" disabled>开始修复</button>
+        <p class="run-status" id="runStatus" role="alert"></p>
+      </div>
+    </aside>
+
+    <section class="viewer" id="viewer">
+      <div class="viewer-head">
+        <div class="viewer-title">
+          <b id="viewName">—</b>
+          <span id="viewMeta"></span>
+        </div>
+        <div class="viewer-tools">
+          <div class="seg-view" id="viewModes" hidden role="group" aria-label="预览方式">
+            <button type="button" data-mode="compare" class="is-active" aria-pressed="true">对比</button>
+            <button type="button" data-mode="original" aria-pressed="false">原图</button>
+            <button type="button" data-mode="result" aria-pressed="false">修复后</button>
+          </div>
+          <button class="ghost-btn" id="replaceBtn" type="button">更换图片</button>
+        </div>
+      </div>
+
+      <div class="stage" id="stage">
+        <img class="stage-img" id="stageImg" alt="" hidden>
+
+        <div class="compare" id="compare" role="slider" tabindex="0" hidden
+             aria-label="原图与修复后的前后对比" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+          <img class="after" id="compareAfter" alt="修复后" draggable="false">
+          <img class="before" id="compareBefore" alt="原图" draggable="false">
+          <div class="divider" aria-hidden="true">
+            <div class="grip">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8.5 6 3.5 12l5 6M15.5 6l5 6-5 6"/>
+              </svg>
+            </div>
+          </div>
+          <span class="tag l">原图</span><span class="tag r">修复后</span>
+          <span class="coach">左右拖动对比 · 双击复位</span>
+        </div>
+
+        <div class="busy" id="busy" hidden role="status" aria-live="polite">
+          <div class="spinner" aria-hidden="true"></div>
+          <time id="busyTime">0s</time>
+          <b>正在修复</b>
+          <small id="busyHint">正在加载模型与图片…</small>
+          <div class="bar" aria-hidden="true"><i></i></div>
+        </div>
+      </div>
+
+      <div class="viewer-foot" id="viewerFoot" hidden>
+        <div class="stats" id="stats"></div>
+        <div class="foot-actions">
+          <a class="btn btn-primary" id="download" href="#" download>下载成品</a>
+          <button class="btn btn-ghost" id="againBtn" type="button">再处理一张</button>
+        </div>
+      </div>
+    </section>
   </section>
 </main>
 
+<div class="drag-overlay" id="dragOverlay" aria-hidden="true">
+  <div class="drag-box">
+    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 17l4.8-4.8a2 2 0 0 1 2.8 0L20 20"/>
+    </svg>
+    <strong>松开即可载入图片</strong>
+    <span>PNG / JPG / WEBP · 最大 60MB</span>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<p class="sr-only" id="a11yStatus" role="status" aria-live="polite"></p>
+
 <script>
-const $ = id => document.getElementById(id);
-let file = null, running = false, last = null;
+(() => {
+  "use strict";
 
-fetch('/api/models').then(r => r.json()).then(({models}) => {
-  const sel = $('model');
-  sel.innerHTML = models.map(m =>
-    `<option value="${m.key}" data-scale="${m.scale}">${m.title} · ${m.scale}×</option>`).join('');
-  window.__descs = Object.fromEntries(models.map(m => [m.key, m.best_for || '']));
-  describe();
-});
+  const $ = (id) => document.getElementById(id);
+  const esc = (s = "") => String(s).replace(/[&<>"']/g, c => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
 
-function describe() {
-  const opt = $('model').selectedOptions[0];
-  const models = [...$('model').options];
-  $('modelDesc').textContent = window.__descs?.[$('model').value] || '';
-}
-$('model').addEventListener('change', describe);
+  const MAX_MB = 60;
+  const MAX_MP = 60;
+  const STORE = "upscale-lab:settings:v1";
+  const PRESETS = [
+    { key: "realesrgan-x4", label: "标准增强" },
+    { key: "ultrasharp-x4", label: "人像细节" },
+    { key: "remacri-x4", label: "自然照片" },
+    { key: "siax-x4", label: "老照片" },
+    { key: "ultramix-restore", label: "温和修复" },
+  ];
 
-function pick(f) {
-  if (!f || !f.type.startsWith('image/')) return;
-  file = f;
-  const url = URL.createObjectURL(f);
-  $('thumb').src = url; $('thumb').style.display = 'block';
-  $('thumb').onload = () => setCompareAspect($('thumb').naturalWidth, $('thumb').naturalHeight);
-  $('drop').innerHTML = `<b>${f.name}</b><br><span style="font-size:12px">${(f.size/1024/1024).toFixed(1)} MB · 点击更换</span>`;
-  $('run').disabled = false;
-  $('status').textContent = '';
-}
+  const els = {
+    hero: $("hero"), editor: $("editor"), drop: $("drop"), fileInput: $("fileInput"),
+    fileThumb: $("fileThumb"), fileName: $("fileName"), fileMeta: $("fileMeta"),
+    removeBtn: $("removeBtn"), presets: $("presets"), modelList: $("modelList"),
+    modelCount: $("modelCount"), scale: $("scale"), tile: $("tile"),
+    blend: $("blend"), blendVal: $("blendVal"), formats: $("formats"),
+    tta: $("tta"), lowmem: $("lowmem"), advanced: $("advanced"),
+    estimate: $("estimate"), run: $("run"), runStatus: $("runStatus"),
+    side: $("side"), viewer: $("viewer"), stage: $("stage"), stageImg: $("stageImg"),
+    compare: $("compare"), compareBefore: $("compareBefore"), compareAfter: $("compareAfter"),
+    viewModes: $("viewModes"), viewName: $("viewName"), viewMeta: $("viewMeta"),
+    viewerFoot: $("viewerFoot"), stats: $("stats"), download: $("download"),
+    againBtn: $("againBtn"), replaceBtn: $("replaceBtn"), busy: $("busy"),
+    busyTime: $("busyTime"), busyHint: $("busyHint"), toast: $("toast"),
+    dragOverlay: $("dragOverlay"), a11y: $("a11yStatus"),
+  };
 
-function setCompareAspect(w, h) {
-  if (w > 0 && h > 0) $('compare').style.setProperty('--ar', (w / h).toFixed(4));
-}
+  const state = {
+    file: null, url: null, width: 0, height: 0,
+    models: [], model: null, running: false, result: null,
+    view: "compare", timer: null, t0: 0,
+  };
 
-$('drop').onclick = () => $('file').click();
-$('file').onchange = e => pick(e.target.files[0]);
-['dragenter','dragover'].forEach(t => $('drop').addEventListener(t, e => {
-  e.preventDefault(); $('drop').classList.add('over');
-}));
-['dragleave','drop'].forEach(t => $('drop').addEventListener(t, e => {
-  e.preventDefault(); $('drop').classList.remove('over');
-}));
-$('drop').addEventListener('drop', e => pick(e.dataTransfer.files[0]));
+  /* ---------- model data ---------- */
 
-$('blend').oninput = e => $('blendVal').textContent = Math.round(e.target.value * 100) + '%';
+  const getModel = (key) => state.models.find(m => m.key === key) || null;
 
-// 前后对比：整幅画面任意位置拖动，支持触屏、键盘和双击复位
-const compareEl = $('compare');
-let comparePct = 50, dragging = false;
+  async function init() {
+    bindStatic();
+    applySettings(loadSettings());
 
-function setComparePos(pct) {
-  comparePct = Math.max(0, Math.min(100, pct));
-  compareEl.style.setProperty('--pos', comparePct + '%');
-  compareEl.setAttribute('aria-valuenow', Math.round(comparePct));
-}
-function posFromX(clientX) {
-  const r = compareEl.getBoundingClientRect();
-  return (clientX - r.left) / r.width * 100;
-}
-function beginDrag(e) {
-  if (e.pointerType === 'mouse' && e.button !== 0) return;
-  if (compareEl.classList.contains('loading')) return;
-  dragging = true;
-  compareEl.classList.add('dragging', 'used');
-  compareEl.setPointerCapture?.(e.pointerId);
-  compareEl.focus({ preventScroll: true });
-  setComparePos(posFromX(e.clientX));
-}
-compareEl.addEventListener('pointerdown', e => { e.preventDefault(); beginDrag(e); });
-compareEl.addEventListener('pointermove', e => { if (dragging) setComparePos(posFromX(e.clientX)); });
-function endDrag(e) {
-  if (!dragging) return;
-  dragging = false;
-  compareEl.classList.remove('dragging');
-  try { compareEl.releasePointerCapture(e.pointerId); } catch {}
-}
-compareEl.addEventListener('pointerup', endDrag);
-compareEl.addEventListener('pointercancel', endDrag);
-compareEl.addEventListener('dblclick', () => { compareEl.classList.add('used'); setComparePos(50); });
-compareEl.addEventListener('keydown', e => {
-  if (compareEl.classList.contains('loading')) return;
-  const step = e.shiftKey ? 10 : 2;
-  let p = comparePct;
-  if (e.key === 'ArrowLeft') p -= step;
-  else if (e.key === 'ArrowRight') p += step;
-  else if (e.key === 'Home') p = 0;
-  else if (e.key === 'End') p = 100;
-  else return;
-  e.preventDefault();
-  compareEl.classList.add('used');
-  setComparePos(p);
-});
+    try {
+      const res = await fetch("/api/models");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      state.models = data.models || [];
+      renderModels();
+      renderPresets();
 
-function resetCompare() {
-  setComparePos(50);
-  compareEl.classList.remove('used', 'loading');
-}
-
-$('again').onclick = e => { e.preventDefault(); $('file').value = ''; $('file').click(); };
-
-$('run').onclick = async () => {
-  if (!file || running) return;
-  running = true; $('run').disabled = true; $('status').className = 'status';
-  $('status').textContent = '正在处理… 首次加载模型会慢一点';
-  $('empty').hidden = true; $('resultWrap').hidden = false;
-  $('outImg').removeAttribute('src'); $('beforeImg').src = $('thumb').src;
-  compareEl.classList.add('loading');
-  compareEl.classList.remove('used');
-  setComparePos(50);
-  const wrap = $('resultWrap');
-  const spinner = document.createElement('div');
-  spinner.className = 'spinner'; spinner.id = 'spin';
-  wrap.prepend(spinner);
-
-  const started = Date.now();
-  const timer = setInterval(() => {
-    $('status').textContent = `正在处理… ${((Date.now()-started)/1000).toFixed(0)}s`;
-  }, 500);
-
-  const q = new URLSearchParams({
-    model: $('model').value,
-    scale: $('scale').value,
-    tile: $('tile').value,
-    blend: $('blend').value,
-    tta: $('tta').checked ? '1' : '0',
-    lowmem: $('lowmem').checked ? '1' : '0',
-    format: $('format').value,
-  });
-
-  try {
-    const res = await fetch('/api/upscale?' + q, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(file.name)},
-      body: file,
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || '处理失败');
-    last = data;
-    $('outImg').src = data.preview;
-    setCompareAspect(data.width, data.height);
-    resetCompare();
-    $('stats').innerHTML =
-      `<span>输出 <b>${data.width}×${data.height}</b></span>` +
-      `<span>推理 <b>${data.seconds}s</b></span>` +
-      `<span>总计 <b>${data.total_seconds}s</b></span>`;
-    $('download').href = data.out_url;
-    $('download').download = file.name.replace(/\.[^.]+$/, '') + `_${$('model').value}_x${data.applied_scale}.${data.format}`;
-    $('status').textContent = '完成。在右侧画面上左右拖动即可对比。';
-    requestAnimationFrame(() => {
-      const r = compareEl.getBoundingClientRect();
-      if (r.top < 0 || r.bottom > innerHeight)
-        compareEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    });
-  } catch (err) {
-    $('status').className = 'status err';
-    $('status').textContent = '失败：' + err.message;
-  } finally {
-    clearInterval(timer);
-    document.getElementById('spin')?.remove();
-    running = false; $('run').disabled = false;
+      const saved = loadSettings();
+      const valid = saved.model && state.models.some(m => m.key === saved.model);
+      const fallback = state.models.find(m => m.key === "realesrgan-x4")?.key || state.models[0]?.key;
+      if (valid) selectModel(saved.model);
+      else if (fallback) selectModel(fallback);
+      else throw new Error("没有可用的放大模型");
+    } catch (err) {
+      toast("模型列表加载失败：" + err.message, "err");
+      els.runStatus.textContent = "模型列表加载失败，请重启 web.py。";
+    }
   }
-};
+
+  function renderModels() {
+    els.modelCount.textContent = `${state.models.length} 个`;
+    els.modelList.innerHTML = state.models.map(m => `
+      <button type="button" class="model-card" data-key="${esc(m.key)}" aria-pressed="false">
+        <span class="mc-top">
+          <span class="mc-name">${esc(m.title)}</span>
+          <span class="mc-scale">${esc(m.scale)}×</span>
+        </span>
+        <span class="mc-desc">${esc(m.best_for || "")}</span>
+        ${m.arch ? `<span class="mc-arch">${esc(m.arch)}</span>` : ""}
+      </button>`).join("");
+
+    els.modelList.querySelectorAll(".model-card").forEach(btn => {
+      btn.addEventListener("click", () => selectModel(btn.dataset.key));
+    });
+  }
+
+  function renderPresets() {
+    els.presets.innerHTML = PRESETS
+      .filter(p => state.models.some(m => m.key === p.key))
+      .map(p => `<button type="button" class="preset" data-key="${esc(p.key)}">${esc(p.label)}</button>`)
+      .join("");
+
+    els.presets.querySelectorAll(".preset").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectModel(btn.dataset.key);
+        els.modelList.querySelector(".is-active")?.scrollIntoView({ block: "nearest" });
+      });
+    });
+  }
+
+  function selectModel(key) {
+    if (!getModel(key)) return;
+    state.model = key;
+    els.modelList.querySelectorAll(".model-card").forEach(btn => {
+      const on = btn.dataset.key === key;
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    els.presets.querySelectorAll(".preset").forEach(btn => {
+      btn.classList.toggle("is-active", btn.dataset.key === key);
+    });
+    updateEstimate();
+    saveSettings();
+  }
+
+  /* ---------- settings ---------- */
+
+  function getFormat() {
+    return els.formats.querySelector('input[name="format"]:checked')?.value || "png";
+  }
+
+  function setFormat(v) {
+    const input = els.formats.querySelector(`input[value="${v}"]`);
+    if (input) input.checked = true;
+  }
+
+  function collectSettings() {
+    return {
+      model: state.model,
+      scale: els.scale.value,
+      tile: els.tile.value,
+      blend: els.blend.value,
+      format: getFormat(),
+      tta: els.tta.checked,
+      lowmem: els.lowmem.checked,
+    };
+  }
+
+  function saveSettings() {
+    try { localStorage.setItem(STORE, JSON.stringify(collectSettings())); } catch {}
+  }
+
+  function loadSettings() {
+    try { return JSON.parse(localStorage.getItem(STORE) || "{}"); } catch { return {}; }
+  }
+
+  function applySettings(s) {
+    if (["0", "2", "3", "4"].includes(String(s.scale))) els.scale.value = String(s.scale);
+    if (["-1", "0", "256", "384", "512"].includes(String(s.tile))) els.tile.value = String(s.tile);
+    if (s.blend != null && +s.blend >= 0.5 && +s.blend <= 1) els.blend.value = String(s.blend);
+    if (["png", "jpg", "webp"].includes(s.format)) setFormat(s.format);
+    if (typeof s.tta === "boolean") els.tta.checked = s.tta;
+    if (typeof s.lowmem === "boolean") els.lowmem.checked = s.lowmem;
+    syncBlend();
+  }
+
+  function syncBlend() {
+    els.blendVal.textContent = Math.round(Number(els.blend.value) * 100) + "%";
+  }
+
+  /* ---------- estimate ---------- */
+
+  function updateEstimate() {
+    const m = getModel(state.model);
+    const native = m?.scale || 4;
+    const nativeOpt = els.scale.querySelector('option[value="0"]');
+    if (nativeOpt) nativeOpt.textContent = `模型原生（${native}×）`;
+
+    const modelTag = m ? `<span class="model-tag">${esc(m.title)}</span><span>·</span>` : "";
+
+    if (!state.file || !state.width) {
+      els.estimate.innerHTML = state.file ? modelTag + "读取图片尺寸…" : "选择图片后可查看预计输出";
+      els.run.disabled = true;
+      return;
+    }
+
+    const scale = Number(els.scale.value) || native;
+    const outW = Math.round(state.width * scale);
+    const outH = Math.round(state.height * scale);
+    const mp = outW * outH / 1e6;
+    const tooBig = mp > MAX_MP;
+
+    els.estimate.innerHTML = modelTag +
+      `预计输出 <b>${outW}×${outH}</b>` +
+      `<span>·</span>${mp.toFixed(1)} MP` +
+      (tooBig ? `<span class="warn">超出 ${MAX_MP}MP 上限</span>` : "");
+
+    els.run.disabled = state.running || tooBig;
+    if (tooBig) {
+      els.runStatus.textContent = `输出约 ${mp.toFixed(0)}MP，超过 ${MAX_MP}MP 上限。请降低倍数或先裁切图片。`;
+    } else if (els.runStatus.textContent.startsWith("输出约")) {
+      els.runStatus.textContent = "";
+    }
+  }
+
+  /* ---------- file flow ---------- */
+
+  function pickFile(file) {
+    if (!file) return;
+    if (state.running) { toast("正在处理当前图片，请稍候", "err"); return; }
+    if (!file.type.startsWith("image/")) { toast("请选择 PNG、JPG 或 WEBP 图片", "err"); return; }
+    if (file.size > MAX_MB * 1024 * 1024) {
+      toast(`图片 ${(file.size / 1048576).toFixed(1)}MB，超过 ${MAX_MB}MB 上限`, "err");
+      return;
+    }
+
+    if (state.url) URL.revokeObjectURL(state.url);
+    state.file = file;
+    state.result = null;
+    state.url = URL.createObjectURL(file);
+    state.width = 0;
+    state.height = 0;
+
+    els.fileThumb.src = state.url;
+    els.fileName.textContent = file.name;
+    els.fileMeta.textContent = `${(file.size / 1048576).toFixed(1)} MB · 读取尺寸…`;
+    els.viewName.textContent = file.name;
+    els.viewMeta.textContent = "原图";
+    els.stageImg.src = state.url;
+    els.stageImg.hidden = false;
+    els.compare.hidden = true;
+    els.busy.hidden = true;
+    els.viewerFoot.hidden = true;
+    els.viewModes.hidden = true;
+    els.runStatus.textContent = "";
+    els.advanced.open = false;
+    els.run.textContent = "开始修复";
+
+    els.hero.hidden = true;
+    els.editor.hidden = false;
+    updateEstimate();
+
+    const probe = new Image();
+    probe.onload = () => {
+      state.width = probe.naturalWidth;
+      state.height = probe.naturalHeight;
+      const size = `${(file.size / 1048576).toFixed(1)} MB`;
+      els.fileMeta.textContent = `${state.width}×${state.height} · ${size}`;
+      els.viewMeta.textContent = `${state.width}×${state.height} · ${size}`;
+      updateEstimate();
+    };
+    probe.onerror = () => toast("无法读取这张图片，请换一张试试", "err");
+    probe.src = state.url;
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function resetAll() {
+    if (state.running) return;
+    if (state.url) URL.revokeObjectURL(state.url);
+    state.file = null;
+    state.url = null;
+    state.result = null;
+    state.width = 0;
+    state.height = 0;
+
+    els.fileInput.value = "";
+    els.hero.hidden = false;
+    els.editor.hidden = true;
+    els.stageImg.removeAttribute("src");
+    els.stageImg.hidden = true;
+    els.compare.hidden = true;
+    els.viewerFoot.hidden = true;
+    els.viewModes.hidden = true;
+    els.run.disabled = true;
+    els.run.textContent = "开始修复";
+    els.runStatus.textContent = "";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  /* ---------- run ---------- */
+
+  async function run() {
+    if (state.running || !state.file || els.run.disabled) return;
+
+    const native = getModel(state.model)?.scale || 4;
+    const scale = Number(els.scale.value) || native;
+    const outMP = state.width * scale * state.height * scale / 1e6;
+    if (outMP > MAX_MP) { toast(`预计输出 ${outMP.toFixed(0)}MP，超过上限`, "err"); return; }
+
+    state.running = true;
+    state.t0 = performance.now();
+    els.side.classList.add("is-running");
+    els.run.disabled = true;
+    els.run.textContent = "处理中…";
+    els.runStatus.textContent = "";
+    els.busy.hidden = false;
+    els.busyTime.textContent = "0s";
+    els.busyHint.textContent = "正在加载模型与图片…";
+    els.viewMeta.textContent = `${state.width}×${state.height} · 处理中`;
+    els.viewer.classList.add("is-running");
+    startTimer();
+
+    const params = new URLSearchParams({
+      model: state.model,
+      scale: els.scale.value,
+      tile: els.tile.value,
+      blend: els.blend.value,
+      tta: els.tta.checked ? "1" : "0",
+      lowmem: els.lowmem.checked ? "1" : "0",
+      format: getFormat(),
+    });
+
+    try {
+      const res = await fetch("/api/upscale?" + params, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "X-Filename": encodeURIComponent(state.file.name),
+        },
+        body: state.file,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.error) throw new Error(data.error || `请求失败（${res.status}）`);
+
+      state.result = data;
+      await showResult(data);
+      els.a11y.textContent = "修复完成";
+    } catch (err) {
+      els.runStatus.textContent = "修复失败：" + err.message;
+      els.viewMeta.textContent = `${state.width}×${state.height} · 处理失败`;
+      toast("修复失败：" + err.message, "err");
+    } finally {
+      state.running = false;
+      stopTimer();
+      els.side.classList.remove("is-running");
+      els.viewer.classList.remove("is-running");
+      els.run.textContent = state.result ? "重新修复" : "开始修复";
+      els.busy.hidden = true;
+      updateEstimate();
+    }
+  }
+
+  async function showResult(data) {
+    els.compareAfter.src = data.preview;
+    els.compareBefore.src = state.url;
+    await Promise.all([imgReady(els.compareBefore), imgReady(els.compareAfter)]);
+
+    els.stageImg.hidden = true;
+    els.compare.hidden = false;
+    els.viewModes.hidden = false;
+    els.viewerFoot.hidden = false;
+    els.viewMeta.textContent = `${state.width}×${state.height} → ${data.width}×${data.height}`;
+    setViewMode("compare");
+    setComparePos(50);
+    els.compare.classList.remove("used");
+    fitCompare();
+
+    const chips = [
+      ["输出", `${data.width}×${data.height}`],
+      ["放大", `${data.applied_scale}×`],
+      ["推理", `${data.seconds}s`],
+      ["总计", `${data.total_seconds}s`],
+      ["格式", data.format.toUpperCase()],
+    ];
+    if (data.low_memory) chips.push(["低内存", "开启"]);
+    els.stats.innerHTML = chips.map(([k, v]) => `<span class="chip">${k} <b>${esc(v)}</b></span>`).join("");
+
+    els.download.href = data.out_url;
+    const base = state.file.name.replace(/\.[^.]+$/, "");
+    els.download.download = `${base}_${data.model}_${data.applied_scale}x.${data.format}`;
+
+    if (innerWidth <= 900) {
+      requestAnimationFrame(() => els.viewer.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
+  }
+
+  function imgReady(img) {
+    if (img.complete && img.naturalWidth) return Promise.resolve();
+    return new Promise(resolve => {
+      img.addEventListener("load", resolve, { once: true });
+      img.addEventListener("error", resolve, { once: true });
+    });
+  }
+
+  function startTimer() {
+    stopTimer();
+    state.timer = setInterval(() => {
+      const s = Math.floor((performance.now() - state.t0) / 1000);
+      els.busyTime.textContent = s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      if (s >= 6 && s < 12) els.busyHint.textContent = "正在进行分块推理，请稍候…";
+      else if (s >= 12) els.busyHint.textContent = "大图会慢一些，完成后会自动显示对比。";
+    }, 500);
+  }
+
+  function stopTimer() {
+    if (state.timer) clearInterval(state.timer);
+    state.timer = null;
+  }
+
+  /* ---------- compare / view ---------- */
+
+  let comparePct = 50;
+  let dragging = false;
+
+  function setComparePos(pct) {
+    comparePct = Math.max(0, Math.min(100, pct));
+    els.compare.style.setProperty("--pos", comparePct + "%");
+    els.compare.setAttribute("aria-valuenow", Math.round(comparePct));
+  }
+
+  function posFromX(clientX) {
+    const r = els.compare.getBoundingClientRect();
+    return (clientX - r.left) / r.width * 100;
+  }
+
+  function beginDrag(e) {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (els.compare.hidden) return;
+    dragging = true;
+    els.compare.classList.add("dragging", "used");
+    els.compare.setPointerCapture?.(e.pointerId);
+    els.compare.focus({ preventScroll: true });
+    setComparePos(posFromX(e.clientX));
+  }
+
+  function endDrag(e) {
+    if (!dragging) return;
+    dragging = false;
+    els.compare.classList.remove("dragging");
+    try { els.compare.releasePointerCapture(e.pointerId); } catch {}
+  }
+
+  function fitCompare() {
+    if (els.compare.hidden || !state.result) return;
+    const cs = getComputedStyle(els.stage);
+    const availW = Math.max(160, els.stage.clientWidth -
+      parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+    const availH = Math.max(160, els.stage.clientHeight -
+      parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom));
+    const ar = state.result.width / state.result.height;
+    let w = availW;
+    let h = w / ar;
+    if (h > availH) { h = availH; w = h * ar; }
+    els.compare.style.width = Math.round(w) + "px";
+    els.compare.style.height = Math.round(h) + "px";
+  }
+
+  function setViewMode(mode) {
+    state.view = mode;
+    els.viewModes.querySelectorAll("button").forEach(btn => {
+      const on = btn.dataset.mode === mode;
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    if (!state.result) return;
+
+    if (mode === "compare") {
+      els.compare.hidden = false;
+      els.stageImg.hidden = true;
+      fitCompare();
+    } else {
+      els.compare.hidden = true;
+      els.stageImg.hidden = false;
+      els.stageImg.src = mode === "original" ? state.url : state.result.preview;
+    }
+  }
+
+  /* ---------- events ---------- */
+
+  function bindStatic() {
+    els.drop.addEventListener("click", () => els.fileInput.click());
+    els.drop.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); els.fileInput.click(); }
+    });
+    els.fileInput.addEventListener("change", e => {
+      const f = e.target.files?.[0];
+      e.target.value = "";
+      pickFile(f);
+    });
+
+    els.removeBtn.addEventListener("click", resetAll);
+    els.replaceBtn.addEventListener("click", () => els.fileInput.click());
+    els.againBtn.addEventListener("click", () => els.fileInput.click());
+    els.run.addEventListener("click", run);
+
+    ["dragenter", "dragover"].forEach(t => els.drop.addEventListener(t, e => {
+      e.preventDefault(); els.drop.classList.add("over");
+    }));
+    ["dragleave", "drop"].forEach(t => els.drop.addEventListener(t, e => {
+      e.preventDefault(); els.drop.classList.remove("over");
+    }));
+    els.drop.addEventListener("drop", e => {
+      e.stopPropagation();
+      pickFile(e.dataTransfer?.files?.[0]);
+    });
+
+    // whole-page drag overlay
+    let depth = 0;
+    const hasFiles = e => [...(e.dataTransfer?.types || [])].includes("Files");
+    window.addEventListener("dragenter", e => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth++;
+      els.dragOverlay.classList.add("show");
+    });
+    window.addEventListener("dragover", e => {
+      if (hasFiles(e)) e.preventDefault();
+    });
+    window.addEventListener("dragleave", e => {
+      if (!hasFiles(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (!depth) els.dragOverlay.classList.remove("show");
+    });
+    window.addEventListener("drop", e => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth = 0;
+      els.dragOverlay.classList.remove("show");
+      pickFile(e.dataTransfer?.files?.[0]);
+    });
+
+    // paste from clipboard
+    window.addEventListener("paste", e => {
+      const item = [...(e.clipboardData?.items || [])].find(it => it.type.startsWith("image/"));
+      if (!item) return;
+      const blob = item.getAsFile();
+      if (!blob) return;
+      const ext = blob.type.split("/")[1] || "png";
+      pickFile(new File([blob], `clipboard-${Date.now()}.${ext}`, { type: blob.type }));
+    });
+
+    // compare slider
+    els.compare.addEventListener("pointerdown", e => { e.preventDefault(); beginDrag(e); });
+    els.compare.addEventListener("pointermove", e => { if (dragging) setComparePos(posFromX(e.clientX)); });
+    els.compare.addEventListener("pointerup", endDrag);
+    els.compare.addEventListener("pointercancel", endDrag);
+    els.compare.addEventListener("dblclick", () => {
+      els.compare.classList.add("used");
+      setComparePos(50);
+    });
+    els.compare.addEventListener("keydown", e => {
+      if (els.compare.hidden) return;
+      const step = e.shiftKey ? 10 : 2;
+      let p = comparePct, used = true;
+      if (e.key === "ArrowLeft") p -= step;
+      else if (e.key === "ArrowRight") p += step;
+      else if (e.key === "Home") p = 0;
+      else if (e.key === "End") p = 100;
+      else used = false;
+      if (!used) return;
+      e.preventDefault();
+      els.compare.classList.add("used");
+      setComparePos(p);
+    });
+
+    els.viewModes.querySelectorAll("button").forEach(btn => {
+      btn.addEventListener("click", () => setViewMode(btn.dataset.mode));
+    });
+
+    // settings persistence
+    els.scale.addEventListener("change", () => { updateEstimate(); saveSettings(); });
+    els.tile.addEventListener("change", saveSettings);
+    els.blend.addEventListener("input", () => { syncBlend(); saveSettings(); });
+    els.formats.querySelectorAll('input[name="format"]').forEach(input => {
+      input.addEventListener("change", saveSettings);
+    });
+    els.tta.addEventListener("change", saveSettings);
+    els.lowmem.addEventListener("change", saveSettings);
+
+    els.advanced.addEventListener("toggle", () => {
+      if (!els.advanced.open) return;
+      const scroller = els.side.querySelector(".side-scroll");
+      requestAnimationFrame(() => {
+        scroller.scrollTo({
+          top: els.advanced.offsetTop - scroller.offsetTop - 4,
+          behavior: "smooth",
+        });
+      });
+    });
+
+    window.addEventListener("resize", fitCompare);
+    if ("ResizeObserver" in window) new ResizeObserver(fitCompare).observe(els.stage);
+
+    window.addEventListener("keydown", e => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        e.preventDefault();
+        if (!els.run.disabled) run();
+      }
+    });
+  }
+
+  function toast(msg, type = "ok") {
+    els.toast.textContent = msg;
+    els.toast.className = "toast show" + (type === "err" ? " err" : "");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => els.toast.classList.remove("show"), 3800);
+  }
+
+  init();
+})();
 </script>
 </body>
 </html>
