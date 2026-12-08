@@ -276,6 +276,6 @@ image-upscale-lab/
 
 1. **CoreML 转换**：ESRGAN 转 CoreML 预计再快 2–3 倍、功耗更低；需要固定/灵活输入尺寸的转换脚本。
 2. **人脸修复**：GFPGAN / CodeFormer 需要人脸检测 + 对齐，接在超分之后只修脸。
-3. **Web UI**：现有 `upscayl-web` 是 Vulkan ncnn 壳，macOS 上要 MoltenVK；可以复用它的队列/接口设计，后端换成这个 Python 服务。
+3. **Web 队列**：网页已可用，但仍是单任务串行；补多图队列、进度推送、批量下载。
 4. **渠道预设**：Shopify 2048、亚马逊 3000 等固定长边/体积的批处理预设。
 5. **扩散修复实验**：SUPIR / SeedVR2 在 MPS 上的可行性验证，只针对严重破损图。
